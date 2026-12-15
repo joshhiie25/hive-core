@@ -28,10 +28,10 @@ class Catalog(private val store: CellStore, private val updater: Updater) {
     private fun installedServing(system: String): List<String> =
         store.ids().filter { id -> store.current(id)?.let { system in systemsOf(id, it) } == true }
 
-    /** Systems that an installed cell can play. */
+    /** Every system of the last verified index, playable or not: a frontend spots the consoles a folder holds before their cell is installed. */
     fun systems(): List<SystemInfo> {
         val index = updater.cachedIndex() ?: return emptyList()
-        return index.systems.filter { installedServing(it.id).isNotEmpty() }.map { s ->
+        return index.systems.map { s ->
             SystemInfo().apply {
                 id = s.id
                 name = s.name
