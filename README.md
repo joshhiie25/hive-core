@@ -110,3 +110,7 @@ eogeo o rcade no se descomprime: es el juego (un set de ROMs) y se entrega ente
 ### Games that are a file with neighbours (`easyrpg`, `scummvm`, `psx`, `dreamcast`)
 
 Comb launches a document picked on shared storage (a `content://com.android.externalstorage.documents/...` URI), which only gives a descriptor. For these systems `GameActivity.storagePath` turns the document id (`<volume>:<path>`) into the real path (`/storage/<volume>/<path>`, `primary` is `/storage/emulated/0`) and passes it as `hive_content.path`, so the cell can read the folder or the tracks next to the file. Other systems keep using the descriptor. Needs the app to be able to read that storage; if the path is not readable the cell gets `path == NULL`.
+
+## Licencia
+
+GPL-3.0-or-later (`LICENSE`) con un permiso adicional (`LICENSE-EXCEPTION.md`): Hive puede ejecutar cualquier cell, tenga la licencia que tenga (GPL-2.0-only, no comercial…), porque las cells son librerías aparte que se descargan en tiempo de ejecución y no van dentro de Hive. Cada cell sigue su propia licencia: ver `THIRD-PARTY.md` en `hive-cells`.
