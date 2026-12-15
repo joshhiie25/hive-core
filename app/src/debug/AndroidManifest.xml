@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: drops the signature permission so `adb shell am start -n com.hive.core/.GameActivity -d file://...` can launch a game. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Debug only: the dev cell server is plain http on localhost via adb reverse. Downloads are
+         authenticated by signature and sha256, not by the transport. -->
+    <application android:usesCleartextTraffic="true">
+        <activity
+            android:name="com.hive.core.GameActivity"
+            tools:remove="android:permission" />
+        <!-- Debug only: keep Hive's launcher icon so the ROM picker can be opened by hand. -->
+        <activity
+            android:name="com.hive.core.LauncherActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

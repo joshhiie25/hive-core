@@ -1,0 +1,16 @@
+.gradle/
+build/
+.cxx/
+.externalNativeBuild/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+# claves de firma: nunca al repositorio
+*.jks
+*.keystore
+*.pem
+*.key
+# cell libraries copied from hive-cells builds
+app/src/main/jniLibs/

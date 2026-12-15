@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Only apps signed with the same key (Comb) can bind to Hive or start a game. -->
+    <permission
+        android:name="com.hive.permission.CLIENT"
+        android:protectionLevel="signature" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Hive">
+
+        <service
+            android:name=".HiveService"
+            android:exported="true"
+            android:permission="com.hive.permission.CLIENT" />
+
+        <!-- Temporary ROM picker until Comb (the frontend) exists. It has no launcher entry here:
+             Hive is hidden from the launcher in release, and the debug manifest adds the icon back. -->
+        <activity
+            android:name=".LauncherActivity"
+            android:exported="true" />
+
+        <!-- One Android process per emulator: a native crash here cannot take Hive down. -->
+        <activity
+            android:name=".GameActivity"
+            android:exported="true"
+            android:permission="com.hive.permission.CLIENT"
+            android:process=":emu"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+    </application>
+</manifest>
