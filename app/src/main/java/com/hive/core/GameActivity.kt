@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.RectF
 import android.net.Uri
@@ -11,6 +12,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Gravity
@@ -20,6 +22,7 @@ import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -45,7 +48,12 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
     private var picture: AspectSurfaceView? = null
     @Volatile private var stateDir: File? = null
     private var slot = 1
-    private var menu: AlertDialog? = null
+    private var menu: PauseMenu? = null
+    private var root: FrameLayout? = null
+    private var loading: LoadingScreen? = null
+    private var notice: Notice? = null
+    private var title = ""
+    private var subtitle = ""
     private val ui = Handler(Looper.getMainLooper())
     private var tempRom: File? = null
     private var zipEntryName: String? = null
@@ -83,12 +91,18 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
         }
         this.system = system
         this.cellId = cellId
-        analog = system == "n64"
+        analog = system == "n64" || system == "psp" || system == "dreamcast"
 
-        val view = AspectSurfaceView(this, when (system) { "gba" -> 240f / 160f; "nes" -> 256f / 240f; "snes" -> 1.306122f; "n64" -> 4f / 3f; "nds" -> 256f / 384f; "genesis", "mastersystem", "neogeo", "arcade" -> 4f / 3f; "gamegear" -> 10f / 9f; else -> 160f / 144f }) // nds: both screens stacked; the cell may say otherwise (side by side), read after the options. nes: square pixels, 8:7 pixel aspect not applied. snes: 512x448 at 8:7 pixels (NTSC; shortcut: PAL would be 1.584, read it from av_info if a PAL game looks wrong)
+        val view = AspectSurfaceView(this, when (system) { "gba" -> 240f / 160f; "nes" -> 256f / 240f; "snes" -> 1.306122f; "n64" -> 4f / 3f; "psp" -> 480f / 272f; "nds" -> 256f / 384f; "genesis", "mastersystem", "neogeo", "arcade", "dreamcast", "scummvm" -> 4f / 3f; "gamegear" -> 10f / 9f; else -> 160f / 144f }) // nds: both screens stacked; the cell may say otherwise (side by side), read after the options. nes: square pixels, 8:7 pixel aspect not applied. snes: 512x448 at 8:7 pixels (NTSC; shortcut: PAL would be 1.584, read it from av_info if a PAL game looks wrong)
         picture = view
         view.holder.addCallback(this)
+        title = intent.getStringExtra(EXTRA_TITLE) ?: name.substringBeforeLast('.')
+        val systemName = intent.getStringExtra(EXTRA_SYSTEM_NAME) ?: system.uppercase()
+        val cellName = if (dev != null) "módulo de desarrollo" else Hive.store(this).current(cellId)?.let { "$cellId $it" } ?: cellId
+        subtitle = "$systemName · $cellName"
+        val cover = intent.getStringExtra(EXTRA_COVER)?.let { runCatching { contentResolver.openInputStream(Uri.parse(it))?.use { s -> BitmapFactory.decodeStream(s) } }.getOrNull() }
         setContentView(FrameLayout(this).apply {
+            root = this
             setBackgroundColor(Color.BLACK)
             addView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
             val controls = TouchControls(this@GameActivity, system, { openMenu() }) { keys, lx, ly ->
@@ -102,6 +116,9 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
             controls.shown = touchWanted()
             touch = controls
             addView(controls, FrameLayout.LayoutParams(-1, -1))
+            notice = Notice(this@GameActivity).also { addView(it, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(46f) }) }
+            loading = LoadingScreen(this@GameActivity, title, subtitle, systemName.take(4).uppercase().let { if (system.length <= 4) system.uppercase() else it }, cover)
+                .also { addView(it, FrameLayout.LayoutParams(-1, -1)) }
         })
         startEmulation(uri, name, system, cellId, dev)
     }
@@ -115,7 +132,8 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
 
     private fun startEmulation(uri: Uri, name: String, system: String, cellId: String, dev: File?) {
         val rom = openRom(uri)
-        val romPath = if (uri.scheme == "file" && tempRom == null) uri.path else null // a zip entry is a temp file that is deleted next line
+        // a zip entry is a temp file that is deleted next line
+        val romPath = if (tempRom != null) null else if (uri.scheme == "file") uri.path else if (system in NEEDS_PATH) storagePath(uri) else null
         tempRom?.delete() // the descriptor stays valid after the file is unlinked
         if (rom == null) {
             fail("No se pudo abrir la ROM")
@@ -135,14 +153,26 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
         // still alive after STABLE_MS: this version works. A crash before that leaves the marker behind.
         if (launch != null) window.decorView.postDelayed({ store.endLaunch(cellId) }, STABLE_MS)
         val systemDir = File(filesDir, "system").apply { mkdirs() }
+        val framesBefore = Native.nFrames()
+        status("Preparando el módulo")
+        // leave the loading screen once the cell has drawn something; if the thread ends first, the error is shown instead
+        val watch = object : Runnable {
+            override fun run() {
+                if (isFinishing) return
+                if (Native.nFrames() > framesBefore) loading?.dismiss().also { loading = null } else ui.postDelayed(this, 100)
+            }
+        }
+        ui.postDelayed(watch, 300)
         emu = Thread({
             // hashed here, off the UI thread, on a dup of the descriptor (closing it leaves the cell's alone) by position (the offset stays put)
             val gameId = ParcelFileDescriptor.dup(rom.fileDescriptor).use { GameId.of(FileInputStream(it.fileDescriptor).channel) }
             val saveDir = GameId.saveDir(File(filesDir, "saves"), system, gameId, name)
             stateDir = saveDir
             var rc = Native.nInit((dev ?: launch!!.library).path, system, systemDir.path, saveDir.path, cacheDir.path, File(saveDir.parentFile, "shared").also { it.mkdirs() }.path)
+            if (rc == 0) status("Cargando el juego")
             if (rc == 0) rc = Native.nLoad(rom.fd, name, romPath)
             rom.close()
+            if (rc == 0) status("Aplicando tus ajustes")
             if (rc == 0 && launch != null) { // the user's settings for this cell, before the first frame
                 val options = Hive.options(this)
                 for ((k, v) in options.forLaunch(cellId, store.manifest(cellId, launch.version), system)) {
@@ -154,17 +184,31 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
                 val aspect = Native.nAspect()
                 if (aspect > 0f) runOnUiThread { picture?.aspect = aspect }
             }
+            if (rc == 0) status("Arrancando")
             if (rc == 0) rc = Native.nRun()
             Native.nShutdown()
             if (launch != null) store.endLaunch(cellId) // reaching here means the process did not crash; an error return is not a crash
             if (rc != 0) {
                 Log.e(TAG, "emulation ended with $rc")
-                runOnUiThread { fail("Error del emulador: $rc") }
+                runOnUiThread { fail(errorText(rc)) }
             }
         }, "hive-emu").also { it.start() }
     }
 
     /** First entry of the zip that a supported system plays, copied to the cache; null if there is none. */
+    /**
+     * A document Comb picked on shared storage (content://com.android.externalstorage.documents/.../document/<volume>:<path>) as the real
+     * file path. Cells whose "game" is a folder or a file next to others (disc tracks, ScummVM and RPG Maker folders) read the neighbours
+     * by path, which a descriptor cannot give them. null when it is not such a document or the file is not readable.
+     */
+    private fun storagePath(uri: Uri): String? {
+        if (uri.scheme != "content" || uri.authority != "com.android.externalstorage.documents") return null
+        val id = try { DocumentsContract.getDocumentId(uri) } catch (e: Exception) { return null }
+        val volume = id.substringBefore(':')
+        val root = if (volume == "primary") "/storage/emulated/0" else "/storage/$volume"
+        return File(root, id.substringAfter(':', "")).takeIf { it.canRead() }?.path
+    }
+
     private fun unzipRom(uri: Uri): File? = try {
         contentResolver.openInputStream(uri)?.let { ZipInputStream(it) }?.use { zip ->
             generateSequence { zip.nextEntry }.firstOrNull { !it.isDirectory && systemFor(it.name) != null }?.let { e ->
@@ -214,13 +258,36 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
         "md", "gen", "smd" -> "genesis" // not .bin: too ambiguous
         "sms" -> "mastersystem"
         "cue", "chd", "pbp", "m3u" -> "psx" // not .bin or .iso: too ambiguous
+        "iso", "cso" -> "psp" // PSP discs; PlayStation 1 discs come as .cue/.chd, so a bare .iso is read as PSP
+        "gdi", "cdi" -> "dreamcast" // not .cue/.chd (PlayStation) nor .bin/.iso: ambiguous
+        "scummvm" -> "scummvm" // a text file with the game id, inside the game folder
+        "easyrpg" -> "easyrpg" // an empty marker file inside the folder that holds RPG_RT.ldb
         "gg" -> "gamegear"
         "gbc" -> "gbc"
         "gb" -> "gb"
         else -> null
     }
 
+    private fun status(text: String) {
+        runOnUiThread { loading?.setStatus(text) }
+    }
+
+    /** Plain words for the codes a cell returns while loading (hive_result). */
+    private fun errorText(rc: Int) = when (rc) {
+        -5 -> "Este archivo no es un juego que el módulo reconozca."
+        -6 -> "Falta un archivo del sistema (BIOS) que este módulo necesita."
+        -4 -> "No pude leer el juego. ¿Sigue en su carpeta?"
+        -3 -> "El módulo no soporta este juego."
+        else -> "El emulador se detuvo con un error ($rc)."
+    }
+
+    /** While the loading screen is up the failure is shown there, with a way out; otherwise (or before it exists) a toast and close. */
     private fun fail(message: String) {
+        val screen = loading
+        if (screen != null) {
+            screen.showError(message) { finish() }
+            return
+        }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         finish()
     }
@@ -236,6 +303,15 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // the menu is up: A runs the focused row, B closes it, the d-pad moves the focus (the normal focus search); the game gets nothing
+        menu?.let { panel ->
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_BUTTON_A -> { if (event.action == KeyEvent.ACTION_UP) panel.clickFocused(); return true }
+                KeyEvent.KEYCODE_BUTTON_B -> { if (event.action == KeyEvent.ACTION_UP) closeMenu(); return true }
+            }
+            return super.dispatchKeyEvent(event)
+        }
+        loading?.let { return super.dispatchKeyEvent(event) } // loading or its error: nothing reaches the game
         val bit = Pad.bit(event.keyCode)
         if (bit == 0) return super.dispatchKeyEvent(event)
         when (event.action) {
@@ -281,33 +357,46 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
 
     /** Pauses the game and lists what the player can do. Back opens it too, so it works without a touch screen. */
     private fun openMenu() {
-        if (menu != null || isFinishing) return
+        if (menu != null || isFinishing || loading != null) return
         Native.nSetPaused(true)
         val showing = touch?.shown == true
-        val entries = mutableListOf<Pair<String, () -> Unit>>(
-            "Continuar" to {},
-            "Guardar estado (ranura $slot)" to { stateCommand(true) },
-            "Cargar estado (ranura $slot)" to { stateCommand(false) },
-            "Cambiar de ranura" to { slot = slot % SLOTS + 1; ui.post { openMenu() } }) // after this dialog's dismissal has run
-        if (Native.nCanSwapDisc()) entries += "Cambiar de disco" to { discCommand() }
-        entries += (if (showing) "Ocultar controles táctiles" else "Mostrar controles táctiles") to {
-            getSharedPreferences("hive_ui", MODE_PRIVATE).edit().putBoolean("touch", !showing).apply()
-            touch?.shown = !showing
+        val save = MenuRow("Guardar estado", "ranura $slot") { closeMenu(); stateCommand(true) }
+        val load = MenuRow("Cargar estado", "ranura $slot") { closeMenu(); stateCommand(false) }
+        val rows = mutableListOf(
+            MenuRow("Continuar", kind = MenuRow.Kind.PRIMARY) { closeMenu() },
+            save, load,
+            MenuRow("Ranura de estado", "‹ $slot ›") { r ->
+                slot = slot % SLOTS + 1
+                r.update("‹ $slot ›")
+                save.update("ranura $slot")
+                load.update("ranura $slot")
+            },
+        )
+        if (Native.nCanSwapDisc()) rows += MenuRow("Cambiar de disco") { closeMenu(); discCommand() }
+        rows += MenuRow("Controles táctiles", if (showing) "visibles" else "ocultos") { r ->
+            val now = touch?.shown != true
+            getSharedPreferences("hive_ui", MODE_PRIVATE).edit().putBoolean("touch", now).apply()
+            touch?.shown = now
+            r.update(if (now) "visibles" else "ocultos")
         }
-        entries += "Salir del juego" to { finish() }
-        menu = AlertDialog.Builder(this).setTitle("Hive").setItems(entries.map { it.first }.toTypedArray()) { _, which ->
-            entries[which].second()
-        }.setOnDismissListener {
-            menu = null
-            Native.nSetPaused(false)
-        }.show()
+        rows += MenuRow("Salir del juego", kind = MenuRow.Kind.DANGER) { closeMenu(); finish() }
+        val panel = PauseMenu(this, title, subtitle, rows) { closeMenu() }
+        menu = panel
+        root?.addView(panel, FrameLayout.LayoutParams(-1, -1))
+        panel.focusFirst()
     }
 
+    private fun closeMenu() {
+        val panel = menu ?: return
+        menu = null
+        (panel.parent as? ViewGroup)?.removeView(panel)
+        Native.nSetPaused(false)
+    }
     /** Queues the request for the emulation thread, which runs it even while paused, and reports when it is done. */
     private fun stateCommand(save: Boolean) {
         val file = stateFile()
         if (file == null || Native.nStateRequest(save, file.path) != 0) {
-            Toast.makeText(this, "Ahora no se puede " + (if (save) "guardar" else "cargar") + " el estado", Toast.LENGTH_SHORT).show()
+            notice?.show("Ahora no se puede " + (if (save) "guardar" else "cargar") + " el estado", true)
             return
         }
         if (!save && !file.exists()) Log.i(TAG, "load of a missing state file; the cell will refuse it")
@@ -321,9 +410,9 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
                     return
                 }
                 val what = if (save) "Estado guardado" else "Estado cargado"
-                Toast.makeText(this@GameActivity,
-                    if (rc == 0) "$what (ranura $slot)" else if (rc == Native.STATE_PENDING) "El emulador no respondió" else "No se pudo ${if (save) "guardar" else "cargar"} el estado ($rc)",
-                    Toast.LENGTH_SHORT).show()
+                notice?.show(
+                    if (rc == 0) "$what · ranura $slot" else if (rc == Native.STATE_PENDING) "El emulador no respondió" else "No se pudo ${if (save) "guardar" else "cargar"} el estado ($rc)",
+                    rc != 0)
             }
         }
         ui.postDelayed(poll, 100)
@@ -332,7 +421,7 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
     /** Asks the cell to put the next disc in and says which one, or why it could not. */
     private fun discCommand() {
         if (Native.nDiscRequest() != 0) {
-            Toast.makeText(this, "Ahora no se puede cambiar de disco", Toast.LENGTH_SHORT).show()
+            notice?.show("Ahora no se puede cambiar de disco", true)
             return
         }
         var waited = 0
@@ -345,34 +434,41 @@ class GameActivity : Activity(), SurfaceHolder.Callback {
                     return
                 }
                 val info = Native.nDiscInfo()
-                Toast.makeText(this@GameActivity, when (rc) {
+                notice?.show(when (rc) {
                     0 -> "Disco ${(info shr 8) + 1} de ${info and 0xff}"
                     -3 -> "Este juego tiene un solo disco"
                     Native.STATE_PENDING -> "El emulador no respondió"
                     else -> "No se pudo cambiar de disco ($rc)"
-                }, Toast.LENGTH_SHORT).show()
+                }, rc != 0)
             }
         }
         ui.postDelayed(poll, 100)
     }
 
     @Deprecated("Back opens the menu; leaving is done from there")
-    override fun onBackPressed() = openMenu()
+    override fun onBackPressed() { if (menu != null) closeMenu() else if (loading != null) finish() else openMenu() }
 
     private fun strongest(a: Float, b: Float) = if (abs(a) >= abs(b)) a else b
 
     /** The game ends when the Activity leaves the screen. */
     override fun onStop() {
         super.onStop()
-        menu?.dismiss()
+        closeMenu()
         Native.nStop()
         emu?.join(2000)
         finish()
     }
 
     companion object {
+        /** Systems whose game is a file with neighbours the cell reads by path (see storagePath). */
+        private val NEEDS_PATH = setOf("psx", "dreamcast", "scummvm", "easyrpg")
+
         /** Optional: id of the installed cell to use for this game. Ignored if that cell is not installed or does not serve the system. */
         const val EXTRA_CELL = "com.hive.extra.CELL"
+        /** Optional, from Comb: what the loading screen and the menu call the game and its console, and a cover image (content URI) for the loading screen. */
+        const val EXTRA_TITLE = "com.hive.extra.TITLE"
+        const val EXTRA_SYSTEM_NAME = "com.hive.extra.SYSTEM_NAME"
+        const val EXTRA_COVER = "com.hive.extra.COVER"
         /** Debug builds only: absolute path of a cell library under filesDir to run directly. */
         const val EXTRA_LIB = "com.hive.extra.LIB"
         private const val TAG = "hive"

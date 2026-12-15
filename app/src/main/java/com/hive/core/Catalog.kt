@@ -60,9 +60,17 @@ class Catalog(private val store: CellStore, private val updater: Updater) {
                 installedVersions = state.history.toTypedArray()
                 healthy = current == null || current !in state.bad
                 availableVersion = offered?.stable?.takeIf { it != current && it !in state.bad }
+                availableVersions = offered?.versions?.keys?.sortedWith(::newestFirst)?.toTypedArray() ?: emptyArray()
                 badVersions = state.bad.toTypedArray()
             }
         }
+    }
+
+    private fun newestFirst(a: String, b: String): Int {
+        fun key(v: String) = v.substringBefore('+').substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+        val (x, y) = key(a) to key(b)
+        for (i in 0 until maxOf(x.size, y.size)) { val c = (y.getOrElse(i) { 0 }).compareTo(x.getOrElse(i) { 0 }); if (c != 0) return c }
+        return b.compareTo(a) // same number: the build suffix decides, so the order is always the same
     }
 
     /** The installed cell that should play [system]: [wanted] if it is installed and serves it, else the index's default, else any that serves it. */

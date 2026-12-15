@@ -26,6 +26,10 @@ class HiveService : Service() {
 
         override fun installCell(id: String, version: String?): Int = result("install $id $version") { updater.install(id, version) }
 
+        override fun activateVersion(id: String, version: String): Int = result("activate $id $version") {
+            if (!store.activate(id, version)) throw HiveError(IHiveService.ERR_UNSUPPORTED, "$id $version is not installed")
+        }
+
         override fun rollbackCell(id: String): Int = result("rollback $id") {
             if (store.rollback(id) == null) throw HiveError(IHiveService.ERR_NO_PREVIOUS, "no older good version of $id")
         }

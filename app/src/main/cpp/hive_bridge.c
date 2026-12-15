@@ -55,6 +55,7 @@ static pthread_mutex_t cmd_lock = PTHREAD_MUTEX_INITIALIZER;
 static int cmd_op;
 static char cmd_path[1024];
 static atomic_int cmd_rc = STATE_NONE;
+static atomic_uint total_frames; /* frames the cell has produced since the process started: the loading screen leaves when it grows */
 
 static int surface_mode(void) {
     return G.api && G.av.video_mode == HIVE_VIDEO_SURFACE;
@@ -347,6 +348,13 @@ JNIEXPORT jint JNICALL Java_com_hive_core_Native_nDiscInfo(JNIEnv *env, jclass c
     return atomic_load(&disc_info);
 }
 
+/* Frames produced so far (any thread). */
+JNIEXPORT jint JNICALL Java_com_hive_core_Native_nFrames(JNIEnv *env, jclass cls) {
+    (void) env;
+    (void) cls;
+    return (jint) atomic_load(&total_frames);
+}
+
 /* A hive_result once the request ran, or STATE_PENDING (1 << 30) while it has not. */
 JNIEXPORT jint JNICALL Java_com_hive_core_Native_nStateResult(JNIEnv *env, jclass cls) {
     (void) env;
@@ -411,6 +419,7 @@ JNIEXPORT jint JNICALL Java_com_hive_core_Native_nRun(JNIEnv *env, jclass cls) {
             break;
         }
         frames++;
+        atomic_fetch_add(&total_frames, 1);
         int64_t t = now_ns();
         if (t - report >= 1000000000LL) {
             LOG(ANDROID_LOG_INFO, "%u fps, paced by %s", frames, G.audio ? "audio" : "clock");

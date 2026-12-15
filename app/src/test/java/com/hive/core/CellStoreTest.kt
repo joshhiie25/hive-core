@@ -36,6 +36,18 @@ class CellStoreTest {
         assertEquals("1.0.0", store.current("mgba"))
     }
 
+    @Test fun activateSwitchesWithoutRejectingOrDeleting() {
+        install("1.0.0"); install("1.1.0")
+        assertTrue(store.activate("mgba", "1.0.0"))
+        assertEquals("1.0.0", store.current("mgba"))
+        assertTrue(store.state("mgba").bad.isEmpty())
+        assertTrue(store.library("mgba", "1.1.0").exists()) // the one left is still there
+        assertTrue(store.activate("mgba", "1.1.0")) // and can come back
+        assertEquals("1.1.0", store.current("mgba"))
+        assertFalse(store.activate("mgba", "9.9.9")) // not installed
+        assertEquals("1.1.0", store.current("mgba"))
+    }
+
     @Test fun rollbackSkipsVersionsAlreadyBad() {
         install("1.0.0"); install("1.1.0"); install("1.2.0")
         store.rollback("mgba") // 1.2.0 bad -> 1.1.0

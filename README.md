@@ -33,6 +33,7 @@ adb shell am start -n com.hive.core/.GameActivity -d file:///data/data/com.hive.
 
 - `CellStore`: carpeta por versión (nunca se modifica), `state` con el historial de activaciones y las versiones rechazadas. La versión activa es la última del historial, así que volver atrás es quitarla. Conserva las 3 últimas versiones.
 - `Updater` + `Trust`: descarga `index.json` y `.sig`, verifica la firma ed25519 (BouncyCastle: `java.security` no trae Ed25519 antes de Android 14, comprobado en Android 13), y luego manifest y librería por hash y tamaño, en streaming y con tope de tamaño. Nada llega a la ubicación viva sin pasar toda la cadena; los fallos devuelven un código (`ERR_SIGNATURE`, `ERR_INTEGRITY`...) y no cambian nada. Solo habla con el servidor configurado.
+- Cambiar de versión: `activateVersion` activa otra versión ya instalada sin rechazar ni borrar nada (la que se deja sigue instalada). `installCell(id, versión)` descarga y activa una versión concreta del índice, también una rechazada (se le quita la marca). Hive guarda las 3 últimas versiones activadas; al pasar de ahí se borra la más antigua. `CellInfo.availableVersions` lista todo lo que ofrece el índice.
 - Rollback manual: `rollbackCell` marca la versión activa como rechazada y vuelve a la anterior buena; no se vuelve a ofrecer.
 - Rollback automático: `GameActivity` escribe un marcador `launching` antes de arrancar la cell y lo borra a los 3 s o al terminar sin caerse. Si el siguiente arranque lo encuentra, esa versión se cayó: se rechaza y se usa la anterior (con aviso).
 - Índice viejo: Hive guarda en `filesDir/cache/index.seen` el `generated_at` más nuevo que aceptó y rechaza (`ERR_STALE`) un índice firmado pero más antiguo, para que un servidor no pueda reenviar uno viejo que aún ofrece una versión ya revertida. El mismo índice otra vez sí vale. Límites: una instalación nueva o con datos borrados no tiene historial, y no hay caducidad, así que un servidor que simplemente deja de actualizar no se detecta.
@@ -101,3 +102,11 @@ El menú (botón ≡ o Atrás) pausa el juego (`nSetPaused`: el bucle no avanza 
 
 Un .zip en una carpeta llamada 
 eogeo o rcade no se descomprime: es el juego (un set de ROMs) y se entrega entero a la cell, con su ruta. El sistema sale del nombre de la carpeta, no de la extensión. Overlay de 4 botones con COIN y aspecto 4:3.
+
+`GameActivity` reconoce `.gdi` y `.cdi` como sistema `dreamcast` (4:3, con stick analógico). El overlay dibuja A, B, X, Y y Start, y L/R actúan como los gatillos analógicos; las letras van por posición, así que Hive B (abajo) es el A de la Dreamcast. Probado en el Thor con Crazy Taxi (Flycast 2.7.0+hive.2).
+
+`GameActivity` reconoce `.scummvm` como sistema `scummvm` (4:3). Un toque sobre la imagen llega a la cell con `set_pointer` (el overlay solo dibuja L, R, ESC y MENU). Al soltar, Hive manda `x=0, y=0`: una cell debe conservar la última posición para el clic. Probado con ScummVM 2026.4.0 en el Thor.
+
+### Games that are a file with neighbours (`easyrpg`, `scummvm`, `psx`, `dreamcast`)
+
+Comb launches a document picked on shared storage (a `content://com.android.externalstorage.documents/...` URI), which only gives a descriptor. For these systems `GameActivity.storagePath` turns the document id (`<volume>:<path>`) into the real path (`/storage/<volume>/<path>`, `primary` is `/storage/emulated/0`) and passes it as `hive_content.path`, so the cell can read the folder or the tracks next to the file. Other systems keep using the descriptor. Needs the app to be able to read that storage; if the path is not readable the cell gets `path == NULL`.

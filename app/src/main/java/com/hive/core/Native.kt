@@ -28,6 +28,8 @@ object Native {
     /** Queues a swap to the next disc through the same mailbox as the state requests (poll [nStateResult]); then [nDiscInfo] = (index shl 8) or count. */
     @JvmStatic external fun nDiscRequest(): Int
     @JvmStatic external fun nDiscInfo(): Int
+    /** Frames the cell has produced since the process started (any thread); the loading screen waits for it to grow. */
+    @JvmStatic external fun nFrames(): Int
     @JvmStatic external fun nRun(): Int
     @JvmStatic external fun nStop()
     @JvmStatic external fun nShutdown()

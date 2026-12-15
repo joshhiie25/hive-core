@@ -62,6 +62,14 @@ class CellStore(private val root: File) {
         prune(id)
     }
 
+    /** Makes an installed [version] the active one. Nothing is rejected or deleted; false if it is not installed. */
+    fun activate(id: String, version: String): Boolean {
+        val s = state(id)
+        if (version !in s.history) return false
+        save(id, s.copy(history = s.history - version + version))
+        return true
+    }
+
     /** The user rejects the active version: go back to the previous good one. Null if there is none. */
     fun rollback(id: String): String? {
         val s = state(id)
