@@ -25,7 +25,7 @@ class HiveError(val code: Int, message: String) : Exception(message)
 
 class IndexSystem(val id: String, val name: String, val company: String, val companyName: String, val extensions: List<String>, val defaultCell: String)
 class IndexVersion(val manifestUrl: String, val manifestSha256: String)
-class IndexCell(val id: String, val name: String, val stable: String, val versions: Map<String, IndexVersion>)
+class IndexCell(val id: String, val name: String, val stable: String, val versions: Map<String, IndexVersion>, val systems: List<String> = emptyList())
 class Index(val generatedAt: Instant, val systems: List<IndexSystem>, val cells: List<IndexCell>)
 
 /**
@@ -167,7 +167,8 @@ class Updater(private val store: CellStore, private val cacheDir: File, private 
             }
             val cells = root.each("cells") { c ->
                 val versions = c.each("versions") { it.getString("version") to IndexVersion(it.getString("manifest_url"), it.getString("manifest_sha256")) }.toMap()
-                IndexCell(c.getString("id"), c.getString("name"), c.getJSONObject("channels").getString("stable"), versions)
+                val systems = c.optJSONArray("systems")?.let { a -> (0 until a.length()).map(a::getString) }.orEmpty() // absent in older indexes
+                IndexCell(c.getString("id"), c.getString("name"), c.getJSONObject("channels").getString("stable"), versions, systems)
             }
             return Index(Instant.parse(root.getString("generated_at")), systems, cells)
         }

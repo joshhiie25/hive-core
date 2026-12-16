@@ -54,6 +54,7 @@ class Catalog(private val store: CellStore, private val updater: Updater) {
                 this.id = id
                 name = offered?.name ?: id
                 systems = (current?.let { systemsOf(id, it) }
+                    ?: offered?.systems?.takeIf { it.isNotEmpty() }
                     ?: index?.systems?.filter { it.defaultCell == id }?.map { it.id }
                     ?: emptyList()).toTypedArray()
                 activeVersion = current
