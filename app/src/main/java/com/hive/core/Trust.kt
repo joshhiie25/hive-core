@@ -5,8 +5,8 @@ import java.util.Base64
 
 /** The only thing Hive trusts: an ed25519 key. Everything downloaded must trace back to a signature by it. */
 object Trust {
-    // Development key (hive-cells/tools/publish.py key). Replace with the production key before any release.
-    const val ROOT_KEY = "ZegQ3WrwotW6VEP/Mxug6RifnWRQaEjKC8654WZojRk="
+    // Dev key in debug builds, production key in release builds: both are set in app/build.gradle.kts.
+    val ROOT_KEY: String = BuildConfig.ROOT_KEY
 
     /**
      * True only if [signature] is a valid signature of [data] by [rootKey].

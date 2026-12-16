@@ -23,9 +23,16 @@ android {
     }
     buildTypes {
         // where Hive looks for index.json + index.json.sig; debug uses `adb reverse tcp:8765 tcp:8765`
-        debug { buildConfigField("String", "CELL_SERVER", "\"http://127.0.0.1:8765/\"") }
-        // shortcut: no release server yet; an empty URL disables updates
-        release { buildConfigField("String", "CELL_SERVER", "\"\"") }
+        // ROOT_KEY is the only public key Hive trusts (see Trust.kt): the dev key for debug, the production key for release
+        debug {
+            buildConfigField("String", "CELL_SERVER", "\"http://127.0.0.1:8765/\"")
+            buildConfigField("String", "ROOT_KEY", "\"ZegQ3WrwotW6VEP/Mxug6RifnWRQaEjKC8654WZojRk=\"")
+        }
+        // the release tree is published to GitHub Pages by hive-cells' CI
+        release {
+            buildConfigField("String", "CELL_SERVER", "\"https://joshhiie25.github.io/hive-cells/\"")
+            buildConfigField("String", "ROOT_KEY", "\"qGVDZMtglEXVRDRVPVZmxN4pQ3JIpbOBEf8W8iSnKMg=\"")
+        }
     }
     sourceSets {
         // the contract lives in the sibling hive-abi repository

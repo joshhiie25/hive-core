@@ -23,6 +23,8 @@ Backend de Hive para Android: lanza cada emulador (cell) en su propio proceso `:
 
 El manifest de debug quita el permiso de firma de `GameActivity` para poder lanzarla desde adb; el de release lo exige.
 
+**Servidor y clave por tipo de build** (`app/build.gradle.kts`): debug usa `http://127.0.0.1:8765/` y la clave de desarrollo; release usa `https://joshhiie25.github.io/hive-cells/` (GitHub Pages, que publica el CI de hive-cells) y la clave de producción. `Trust.ROOT_KEY` lee `BuildConfig.ROOT_KEY`.
+
 ```
 adb push rom.gba /data/local/tmp/rom.gba
 adb shell "run-as com.hive.core sh -c 'mkdir -p files/roms && cp /data/local/tmp/rom.gba files/roms/'"
