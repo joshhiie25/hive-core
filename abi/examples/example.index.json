@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-14T00:00:00Z",
+  "companies": [
+    { "id": "nintendo", "name": "Nintendo" }
+  ],
+  "systems": [
+    { "id": "gb", "name": "Game Boy", "company": "nintendo", "rom_extensions": [".gb"], "default_cell": "example" },
+    { "id": "gbc", "name": "Game Boy Color", "company": "nintendo", "rom_extensions": [".gbc"], "default_cell": "example" },
+    { "id": "gba", "name": "Game Boy Advance", "company": "nintendo", "rom_extensions": [".gba"], "default_cell": "example" }
+  ],
+  "cells": [
+    {
+      "id": "example",
+      "name": "Example cell",
+      "channels": { "stable": "1.0.0" },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "manifest_url": "cells/example/1.0.0/manifest.json",
+          "manifest_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ]
+    }
+  ]
+}

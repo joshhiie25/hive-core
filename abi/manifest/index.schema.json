@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hive index",
+  "description": "index.json published by hive-cells. Detached ed25519 signature in index.json.sig. Cross references (system.company, system.default_cell, channel versions) are checked by tests/check.py, which JSON Schema cannot express.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "generated_at", "companies", "systems", "cells"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "generated_at": { "type": "string", "format": "date-time" },
+    "companies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "systems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "company", "rom_extensions", "default_cell"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "company": { "$ref": "#/$defs/id" },
+          "rom_extensions": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "type": "string", "pattern": "^\\.[a-z0-9]+$" }
+          },
+          "default_cell": { "$ref": "#/$defs/id" }
+        }
+      }
+    },
+    "cells": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "channels", "versions"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1, "description": "Display name, so cells that are not installed can be listed." },
+          "systems": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/id" }, "description": "The systems the stable version plays (its manifest's systems), so a frontend can pick a cell for a console before installing any." },
+          "channels": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["stable"],
+            "properties": {
+              "stable": { "$ref": "#/$defs/version" },
+              "beta": { "$ref": "#/$defs/version" }
+            }
+          },
+          "versions": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["version", "manifest_url", "manifest_sha256"],
+              "properties": {
+                "version": { "$ref": "#/$defs/version" },
+                "manifest_url": { "type": "string", "format": "uri-reference" },
+                "manifest_sha256": { "$ref": "#/$defs/sha256" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.+-]+)?$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

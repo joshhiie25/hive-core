@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "example",
+  "name": "Example cell",
+  "version": "1.0.0",
+  "abi_version": 1,
+  "systems": ["gb", "gbc", "gba"],
+  "video_mode": "software",
+  "upstream": {
+    "name": "Example upstream",
+    "repo": "https://example.invalid/example",
+    "tag": "v1.0.0",
+    "license": "GPL-2.0-only"
+  },
+  "requirements": {
+    "min_android_sdk": 26,
+    "min_ram_mb": 1024,
+    "vulkan": "none"
+  },
+  "system_files": [
+    { "name": "gba_bios.bin", "required": false, "description": "Optional GBA BIOS, provided by the user." }
+  ],
+  "options": [
+    { "key": "frameskip", "name": "Frame skip", "type": "int", "default": "0", "min": 0, "max": 3 },
+    { "key": "idle_opt", "name": "Idle loop optimisation", "type": "choice", "default": "detect",
+      "choices": [ { "value": "ignore", "label": "Off" }, { "value": "detect", "label": "Detect" }, { "value": "remove", "label": "Always" } ] },
+    { "key": "color_fix", "name": "Colour correction", "type": "bool", "default": "0", "systems": ["gba"] }
+  ],
+  "artifacts": [
+    {
+      "platform": "android-arm64-v8a",
+      "file": "libhive_example.so",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "size": 1048576
+    }
+  ]
+}

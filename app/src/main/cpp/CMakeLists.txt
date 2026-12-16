@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22)
 project(hive_bridge C)
 
-# hive-abi is a sibling repository.
-set(HIVE_ABI_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/../../../../../hive-abi/include" CACHE PATH "hive-abi/include")
+# the contract is in hive-core/abi (it used to be the hive-abi repository).
+set(HIVE_ABI_INCLUDE "${CMAKE_CURRENT_LIST_DIR}/../../../../abi/include" CACHE PATH "abi/include")
 
 add_library(hive_bridge SHARED hive_bridge.c libretro_host.c)
 target_include_directories(hive_bridge PRIVATE ${HIVE_ABI_INCLUDE})

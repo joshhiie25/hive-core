@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hive cell manifest",
+  "description": "manifest.json shipped with each cell version. Integrity: the signed index.json carries this file's sha256 (manifest_sha256), and every artifact here carries its own sha256, so only index.json needs a signature.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "name", "version", "abi_version", "systems", "video_mode", "upstream", "artifacts"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "id": { "$ref": "#/$defs/id" },
+    "kind": { "enum": ["hive", "libretro"], "description": "hive (default): the library exports hive_cell_entry. libretro: a libretro core, which Hive drives through its own libretro host." },
+    "name": { "type": "string", "minLength": 1 },
+    "version": { "$ref": "#/$defs/version" },
+    "abi_version": { "type": "integer", "minimum": 1 },
+    "systems": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/id" }
+    },
+    "video_mode": { "enum": ["software", "surface"] },
+    "upstream": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "repo", "tag", "license"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "repo": { "type": "string", "format": "uri" },
+        "tag": { "type": "string", "minLength": 1, "description": "Upstream release tag. For a project without releases, a date-based version (YYYY.MM.DD) of the pinned snapshot, so versions still sort." },
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$", "description": "Exact upstream commit, for projects that are pinned to a snapshot instead of a tag." },
+        "license": { "type": "string", "minLength": 1, "description": "SPDX identifier" }
+      }
+    },
+    "requirements": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_android_sdk": { "type": "integer", "minimum": 21 },
+        "min_ram_mb": { "type": "integer", "minimum": 0 },
+        "vulkan": { "enum": ["none", "optional", "required"] }
+      }
+    },
+    "system_files": {
+      "description": "BIOS or other files the user must provide. Hive never ships them.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "required"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "required": { "type": "boolean" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "options": {
+      "description": "Settings the cell understands. Hive stores the values (per cell) and sends every one to set_option() after load(), before the first run_frame(); Comb builds its settings screen from this list. Values are strings: bool is \"0\"/\"1\", int is decimal, choice is one of the choices' values.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "type", "default"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+          "name": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "type": { "enum": ["bool", "choice", "int"] },
+          "default": { "type": "string" },
+          "choices": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["value", "label"],
+              "properties": { "value": { "type": "string" }, "label": { "type": "string" } }
+            }
+          },
+          "min": { "type": "integer" },
+          "max": { "type": "integer" },
+          "systems": {
+            "description": "Only for these systems (a cell that serves several); absent = all of them.",
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/$defs/id" }
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "file", "sha256", "size"],
+        "properties": {
+          "platform": {
+            "enum": ["android-arm64-v8a", "android-x86_64", "windows-x86_64", "linux-x86_64", "macos-arm64", "macos-x86_64"]
+          },
+          "file": { "type": "string", "minLength": 1 },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "size": { "type": "integer", "minimum": 1 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.+-]+)?$" },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

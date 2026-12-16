@@ -113,6 +113,10 @@ eogeo o rcade no se descomprime: es el juego (un set de ROMs) y se entrega ente
 
 Comb launches a document picked on shared storage (a `content://com.android.externalstorage.documents/...` URI), which only gives a descriptor. For these systems `GameActivity.storagePath` turns the document id (`<volume>:<path>`) into the real path (`/storage/<volume>/<path>`, `primary` is `/storage/emulated/0`) and passes it as `hive_content.path`, so the cell can read the folder or the tracks next to the file. Other systems keep using the descriptor. Needs the app to be able to read that storage; if the path is not readable the cell gets `path == NULL`.
 
+## El contrato (`abi/`)
+
+La cabecera C (`abi/include/hive_abi.h`), la AIDL entre Comb y Hive (`abi/aidl`) y los esquemas JSON del manifiesto y del índice (`abi/manifest`) viven aquí; antes eran el repositorio `hive-abi`. Comb y `hive-cells` los leen de esta carpeta (deben ser repositorios hermanos de `hive-core`). Esos archivos son MIT (`abi/LICENSE`) aunque el resto del repositorio sea GPL. Comprobación: `python abi/tests/check.py`.
+
 ## Núcleos de libretro
 
 Desde diciembre de 2026 Hive también carga núcleos de libretro, además de las cells propias. Al abrir la librería, si no exporta `hive_cell_entry` pero sí `retro_run`, `app/src/main/cpp/libretro_host.c` la presenta como una cell (`hive_cell_api`), así que el resto de Hive no distingue la diferencia: mismo bucle, mismos estados, mismos guardados de batería (`battery.sav`) y mismo mando.

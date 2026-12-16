@@ -35,8 +35,8 @@ android {
         }
     }
     sourceSets {
-        // the contract lives in the sibling hive-abi repository
-        getByName("main") { aidl.srcDir("../../hive-abi/aidl") }
+        // the contract lives in ../abi (it used to be the hive-abi repository)
+        getByName("main") { aidl.srcDir("../abi/aidl") }
     }
 
     externalNativeBuild {
