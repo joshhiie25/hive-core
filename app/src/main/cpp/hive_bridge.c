@@ -24,6 +24,7 @@
 #include <time.h>
 
 #include "hive_abi.h"
+#include "libretro_host.h"
 
 #define LOG(prio, ...) __android_log_print(prio, "hive", __VA_ARGS__)
 
@@ -182,7 +183,12 @@ JNIEXPORT jint JNICALL Java_com_hive_core_Native_nInit(JNIEnv *env, jclass cls, 
             rc = ERR_DLOPEN;
         } else {
             hive_cell_entry_fn entry = (hive_cell_entry_fn) dlsym(G.lib, HIVE_CELL_ENTRY_SYMBOL);
-            if (!entry) {
+            if (!entry && hive_is_libretro(G.lib)) {
+                /* a libretro core: Hive drives it through its own adapter, which presents the hive_cell_api */
+                if (!(G.api = hive_libretro_open(G.lib))) {
+                    rc = ERR_ABI;
+                }
+            } else if (!entry) {
                 rc = ERR_SYMBOL;
             } else if (!(G.api = entry(HIVE_ABI_VERSION))) {
                 LOG(ANDROID_LOG_ERROR, "cell does not speak hive-abi %u", HIVE_ABI_VERSION);

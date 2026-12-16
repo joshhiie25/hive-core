@@ -113,6 +113,16 @@ eogeo o rcade no se descomprime: es el juego (un set de ROMs) y se entrega ente
 
 Comb launches a document picked on shared storage (a `content://com.android.externalstorage.documents/...` URI), which only gives a descriptor. For these systems `GameActivity.storagePath` turns the document id (`<volume>:<path>`) into the real path (`/storage/<volume>/<path>`, `primary` is `/storage/emulated/0`) and passes it as `hive_content.path`, so the cell can read the folder or the tracks next to the file. Other systems keep using the descriptor. Needs the app to be able to read that storage; if the path is not readable the cell gets `path == NULL`.
 
+## Núcleos de libretro
+
+Desde diciembre de 2026 Hive también carga núcleos de libretro, además de las cells propias. Al abrir la librería, si no exporta `hive_cell_entry` pero sí `retro_run`, `app/src/main/cpp/libretro_host.c` la presenta como una cell (`hive_cell_api`), así que el resto de Hive no distingue la diferencia: mismo bucle, mismos estados, mismos guardados de batería (`battery.sav`) y mismo mando.
+
+- **Qué cubre hoy:** núcleos con dibujo por software (formatos 0RGB1555, RGB565 y XRGB8888), opciones por la forma antigua `SET_VARIABLES`, mando, analógico y puntero, estados, guardado de batería y cambio de disco.
+- **Qué no:** los núcleos que piden GL/Vulkan (`SET_HW_RENDER`) y las opciones v1/v2 de núcleo; el entorno responde que no las ofrece.
+- **Probado:** el núcleo de mGBA 0.10.5 en el Thor, a 60 fps con audio, vídeo y mando. Los estados y el guardado de batería al salir no están probados todavía.
+- **Cómo se publica:** como cualquier cell, en `hive-cells`, con `"kind": "libretro"` en el manifiesto.
+- **Crédito:** `libretro.h` es del proyecto libretro (licencia MIT, texto en la propia cabecera).
+
 ## Licencia
 
 GPL-3.0-or-later (`LICENSE`) con un permiso adicional (`LICENSE-EXCEPTION.md`): Hive puede ejecutar cualquier cell, tenga la licencia que tenga (GPL-2.0-only, no comercial…), porque las cells son librerías aparte que se descargan en tiempo de ejecución y no van dentro de Hive. Cada cell sigue su propia licencia: ver `THIRD-PARTY.md` en `hive-cells`.
